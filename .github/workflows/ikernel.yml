@@ -1,0 +1,48 @@
+# Build only the Android arm64 ikernel. This does not require macOS or Xcode.
+name: ikernel
+
+on:
+  push:
+    branches: [fix/vm-copy-shared-mapping]
+    paths:
+      - 'kernel/**'
+      - 'scripts/build.sh'
+      - 'CMakeLists.txt'
+      - '.github/workflows/ikernel.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ikernel-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install build tools
+        run: |
+          sdkmanager --install "ndk;29.0.14206865"
+          sudo apt-get update
+          sudo apt-get install -y ninja-build
+
+      - name: Build ikernel
+        run: |
+          echo "ANDROID_NDK=$ANDROID_HOME/ndk/29.0.14206865" >> "$GITHUB_ENV"
+          scripts/build.sh
+
+      - name: Upload ikernel
+        uses: actions/upload-artifact@v4
+        with:
+          name: ikernel-arm64-${{ github.sha }}
+          path: build/android/ikernel
+          if-no-files-found: error
+          retention-days: 14
